@@ -1,0 +1,99 @@
+# 一键编排：前端（nginx）+ 后端（FastAPI）+ MySQL + Redis（问答缓存）
+# 用法：在仓库根目录执行  docker compose up --build
+version: "3.9"
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: ai-chat-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: 123456
+      MYSQL_DATABASE: ai_chat
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p123456"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: ai-chat-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    build:
+      context: ./ai-chat-py
+    container_name: ai-chat-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # 真实密钥放 .env（已被 git 忽略）；示例见 ai-chat-py/.env.example
+    env_file:
+      - ./ai-chat-py/.env
+    environment:
+      # 容器网络内用服务名访问数据库与缓存
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_USER: root
+      DB_PASSWORD: 123456
+      DB_NAME: ai_chat
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_DB: "0"
+      REDIS_PASSWORD: ""
+      CACHE_MAX_TURNS: "20"
+      CACHE_SIMILARITY_THRESHOLD: "0.85"
+      # 记忆分层 / 上下文 / 熔断 / 限流 / 流式（需求 #1~#7）
+      DEEPSEEK_CONTEXT_TOKENS: "64000"
+      GLM_CONTEXT_TOKENS: "128000"
+      CB_FAILURE_THRESHOLD: "5"
+      CB_COOLDOWN_SECONDS: "30"
+      MEMORY_TTL_SECONDS: "1800"
+      SUMMARY_COMPRESSION_ENABLED: "true"
+      SUMMARY_KEEP_RECENT_TURNS: "12"
+      MAX_CONTEXT_TOKENS: "48000"
+      SESSION_MAX_CONTEXT_TOKENS: "60000"
+      TOKENIZER: "heuristic"
+      QPS_PER_IP: "10"
+      QPS_PER_SESSION: "3"
+      CONCURRENCY_PER_SESSION: "1"
+      STREAM_PUSH_INTERVAL_MS: "0"
+      STREAM_MIN_CHUNK_CHARS: "1"
+      STREAM_FIRST_PACKET_FAST: "true"
+      # 后置输出校验总开关：false=不再拦截模型输出，长答案可完整显示（仅影响输出侧）
+      GUARDRAIL_OUTPUT_ENABLED: "false"
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health').status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  frontend:
+    build:
+      context: ./ai-chat-react
+    container_name: ai-chat-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+volumes:
+  mysql_data:

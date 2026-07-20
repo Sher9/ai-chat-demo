@@ -1,0 +1,29 @@
+# ===== Python（后端 ai-chat-py） =====
+ai-chat-py/venv/
+ai-chat-py/__pycache__/
+ai-chat-py/**/__pycache__/
+ai-chat-py/*.pyc
+ai-chat-py/.pytest_cache/
+ai-chat-py/.mypy_cache/
+ai-chat-py/.ruff_cache/
+ai-chat-py/*.egg-info/
+
+# ===== Node（前端 ai-chat-react） =====
+ai-chat-react/node_modules/
+ai-chat-react/dist/
+ai-chat-react/dist-ssr/
+
+# ===== 环境变量 / 密钥（保留示例文件） =====
+.env
+.env.*
+!.env.example
+
+# ===== 运行时 / 日志 =====
+*.log
+*.sqlite3
+
+# ===== 系统 / 编辑器 =====
+.DS_Store
+.idea/
+.vscode/
+.history
