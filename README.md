@@ -1,4 +1,4 @@
-# ai-chat-demo
+# ai-chat
 
 一个用于**演示 FastAPI 常见能力与接入大模型（LLM）聊天**的全栈示例工程。
 
