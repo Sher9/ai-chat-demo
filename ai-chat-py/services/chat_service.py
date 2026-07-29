@@ -178,8 +178,8 @@ class ChatService:
         # 所以无备用 Key 传 1 = 发 1 次、不重试；有备用 Key 传 _MAX_RETRIES = 发 1 次 + 重试多次。
         for attempt in range(max(1, max_retries)):
             try:
-                # 使用 httpx 异步客户端；超时设宽一些，避免长回答被中途掐断。
-                async with httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=10.0)) as client:
+                # 使用 httpx 异步客户端；读超时放宽到 300s，避免超长回答被中途掐断。
+                async with httpx.AsyncClient(timeout=httpx.Timeout(300.0, connect=10.0)) as client:
                     async with client.stream(
                         "POST", self.chat_endpoint, json=payload, headers=headers
                     ) as resp:

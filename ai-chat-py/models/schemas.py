@@ -113,7 +113,7 @@ class ChatRequest(BaseModel):
     resume_from: int = Field(default=0, ge=0, description="断流续传：已渲染的字符数，重连后只推送未返回片段（需求 #7）。")
     continue_last: bool = Field(default=False, description="续写：在已中断/停止的部分答案基础上接着生成（前端「继续」按钮触发）。")
     temperature: float = Field(default=0.7, ge=0.0, le=2.0, description="采样温度：越高越发散，越低越确定")
-    max_tokens: int = Field(default=2048, gt=0, le=8192, description="单次最多生成的 token 数")
+    max_tokens: int = Field(default=8192, gt=0, le=200000, description="单次最多生成的 token 数（上限放宽，保证长回答完整）")
     top_p: float = Field(default=1.0, gt=0.0, le=1.0, description="核采样概率阈值")
     presence_penalty: float = Field(default=0.0, ge=-2.0, le=2.0, description="存在惩罚（降低重复话题）")
     frequency_penalty: float = Field(default=0.0, ge=-2.0, le=2.0, description="频率惩罚（降低重复用词）")

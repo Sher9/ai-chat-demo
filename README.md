@@ -1,9 +1,10 @@
-# ai-chat-demo
+# ai-chat
 
 一个用于**演示 FastAPI 常见能力与接入大模型（LLM）聊天**的全栈示例工程。
 
 - **后端** `ai-chat-py`：基于 FastAPI 的四层架构（`routers → services → repositories → models`），演示流式响应、SSE、WebSocket、依赖注入、统一异常处理、CORS、全局中间件、后台任务、异步并发、tenacity 重试、结构化日志等能力，并接入多家 OpenAI 兼容大模型（DeepSeek / 智谱 GLM）实现流式聊天。
-- **前端** `ai-chat-react`：基于 React + Vite 的在线问答界面，支持「打字机」流式回答、多模型切换、系统提示词与控制参数、多轮对话与历史会话管理。
+- **Web 前端** `ai-chat-react`：基于 React + Vite 的在线问答界面，支持「打字机」流式回答、多模型切换、系统提示词与控制参数、多轮对话与历史会话管理。
+- **桌面端** `ai-chat-electron`：基于 Electron + Vue3 的桌面客户端，UI 与交互移植自 Web 端，功能完全一致，可独立打包成 Windows / macOS / Linux 安装包，后端地址可在设置中配置。
 
 > 本项目**不含 RAG（检索增强生成）**，聚焦于 FastAPI 工程能力与 LLM 聊天接入本身。
 
@@ -14,6 +15,10 @@
 - [1. 功能特性](#1-功能特性)
 - [2. 项目结构](#2-项目结构)
 - [3. 本地运行](#3-本地运行)
+  - [3.1 后端](#31-后端)
+  - [3.2 Web 前端（React）](#32-web-前端react)
+  - [3.3 桌面端（Electron）](#33-桌面端electron)
+  - [桌面端打包与分发（独立文档）](#桌面端打包与分发独立文档)
 - [4. 后端接口一览](#4-后端接口一览)
 - [5. Docker 部署](#5-docker-部署)
 - [6. 环境变量](#6-环境变量)
@@ -54,11 +59,11 @@
 ## 2. 项目结构
 
 ```
-ai-chat-demo/
+ai-chat/
 ├── README.md                 # 本文件（整体说明）
-├── docker-compose.yml        # 一键编排 前端 + 后端 + MySQL
+├── docker-compose.yml        # 一键编排 前端 + 后端 + MySQL + Redis
 ├── ai-chat-py/               # 后端（FastAPI）
-│   ├── main.py               # 应用入口：CORS / 中间件 / 异常处理器 / 路由装配
+│   ├── main.py               # 应用入口：CORS / 中间件 / 异常处理器 / 路由装配（python main.py 或 uvicorn 启动）
 │   ├── core/                 # 横切关注点：config / logging / exceptions / middleware / deps / db / guardrails
 │   │                         #   / tokenizer（token 计数）/ system_prompts（人设模块）
 │   │                         #   / ratelimit（QPS 限流）/ circuit_breaker（熔断）
@@ -67,15 +72,21 @@ ai-chat-demo/
 │   ├── repositories/         # 数据访问层（item_repo）
 │   ├── services/             # 业务逻辑层（llm / chat / fetch / task / cache）
 │   ├── routers/              # 路由层（basic / chat / fetch / items / tasks / ws）
-│   ├── dev.py                # 本地启动入口
+│   ├── init.sql              # 建库建表脚本（启动时会自动建表，也可手动 source）
 │   ├── requirements.txt
 │   ├── Dockerfile / .dockerignore
 │   └── .env.example
-└── ai-chat-react/            # 前端（React + Vite）
-    ├── index.html
-    ├── vite.config.js        # 开发服务器 + /api 代理到后端 8000
-    ├── src/                  # main.jsx / App.jsx / api.js / markdown.js / styles.css
-    ├── Dockerfile / nginx.conf
+├── ai-chat-react/            # Web 前端（React + Vite）
+│   ├── index.html
+│   ├── vite.config.js        # 开发服务器 + /api 代理到后端 8000
+│   ├── src/                  # main.jsx / App.jsx / api.js / markdown.js / styles.css
+│   ├── Dockerfile / .dockerignore / nginx.conf
+│   └── package.json
+└── ai-chat-electron/         # 桌面端（Electron + Vue3）
+    ├── electron/             # 主进程 main.js / preload.js（窗口、IPC、后端地址下发）
+    ├── src/                  # Vue 组件 / api.js / markdown.js / useChat.js / storage.js
+    ├── vite.config.js
+    ├── dist-electron/        # 构建后的主进程产物（由打包脚本生成）
     └── package.json
 ```
 
@@ -94,7 +105,10 @@ pip install -r requirements.txt
 # 方式 A：复制 .env.example 为 .env 并填入
 # 方式 B：启动前 export 同名环境变量（DEEPSEEK_API_KEY / GLM_API_KEY ...）
 
-python dev.py        # 等价于 uvicorn main:app --reload --port 8000
+# 本地开发（热重载）
+python main.py                          # 等价于 uvicorn main:app --reload --port 8000
+# 或显式用 uvicorn
+uvicorn main:app --reload --port 8000
 ```
 
 - Swagger UI：<http://127.0.0.1:8000/docs>
@@ -113,6 +127,31 @@ npm run dev
 ```
 
 打开 <http://localhost:5173> 即可使用。开发模式下所有 `/api/*` 由 Vite 代理转发到后端 `http://localhost:8000`，无需处理跨域。
+
+### 3.3 桌面端（Electron）
+
+桌面端与 Web 端功能一致，但需要先有一个运行中的后端（默认 `http://localhost:8000`）。
+
+```bash
+cd ai-chat-electron
+npm install
+npm run dev        # 启动 Vite + Electron 开发模式（带热更新）
+```
+
+打包为各平台安装包（产物在 `release/`）：
+
+```bash
+npm run dist:win    # Windows (NSIS)
+npm run dist:mac    # macOS (dmg)
+npm run dist:linux  # Linux (AppImage)
+```
+
+> 后端地址默认 `http://localhost:8000`，可在「设置 → 后端服务 → API 地址」中修改并持久化；打包后也可在 `dist-electron/config.json` 写入 `{ "apiBase": "http://你的地址:端口" }`，或通过环境变量 `AI_CHAT_API_BASE=http://host:port` 启动。
+> 详见 `ai-chat-electron/README.md`。
+
+### 桌面端打包与分发（独立文档）
+
+桌面端是分发给用户机器运行的原生应用，**不进 Docker**（容器只服务于后端与 Web 端）。打包命令、分发后如何连接后端、以及常见坑（如 `dial tcp :0` 代理问题）单独写在 **[`ai-chat-electron/DISTRIBUTE.md`](ai-chat-electron/DISTRIBUTE.md)**。
 
 ---
 
@@ -166,32 +205,61 @@ npm run dev
 
 ## 5. Docker 部署
 
-仓库已为每个子项目提供 `Dockerfile`，并在根目录提供 `docker-compose.yml` 一键编排（前端 + 后端 + MySQL + Redis）。
+仓库为每个子项目提供 `Dockerfile`，并在根目录提供 `docker-compose.yml` 一键编排：**Web 前端（nginx）+ 后端（FastAPI）+ MySQL + Redis（问答缓存）**。
+
+### 5.1 部署步骤
 
 ```bash
-# 在仓库根目录
-# 1) 准备后端环境变量（API Key 等）：把 ai-chat-py/.env.example 复制为 ai-chat-py/.env 并填入
-# 2) 构建并启动
-docker compose up --build
+# 1) 在仓库根目录，先准备后端环境变量（API Key 等）。
+#    docker-compose 通过 env_file 读取 ai-chat-py/.env，文件不存在会直接报错。
+cp ai-chat-py/.env.example ai-chat-py/.env
+# 编辑 ai-chat-py/.env，至少填入 DEEPSEEK_API_KEY / GLM_API_KEY 等真实值。
 
-# 后台运行
+# 2) 构建并后台启动
 docker compose up -d --build
+
+# 查看启动日志
+docker compose logs -f backend        # 后端日志（含建库建表、模型注册信息）
+docker compose logs -f frontend       # 前端（nginx）日志
+
+# 停止并移除容器（数据卷 mysql_data 保留）
+docker compose down
+# 停止并删除数据卷（慎用，会清空 MySQL 数据）
+docker compose down -v
 ```
 
-启动后：
-- 前端：<http://localhost:5173>
-- 后端 API：<http://localhost:8000>（Swagger：<http://localhost:8000/docs>）
-- MySQL：<http://localhost:3306>（账号 root / 123456，库名 ai_chat）
-- Redis：<http://localhost:6379>（问答缓存）
+### 5.2 启动后访问地址
 
-> 说明：前端镜像用 nginx 托管构建产物，并把 `/api` 反向代理到后端容器（服务名 `backend`），WebSocket 路径 `/ws` 也做反向代理；SSE 流式已关闭 nginx 缓冲。`docker-compose.yml` 中后端 `environment` 已把 `DB_HOST` 指向 `db` 服务、`REDIS_HOST` 指向 `redis` 服务。问答缓存依赖 Redis，未启动 Redis 时自动降级为「不缓存」，不影响主流程。
+| 服务 | 地址 | 说明 |
+|---|---|---|
+| Web 前端 | <http://localhost:5173> | nginx 托管的前端页面（Docker 内监听 80，映射到宿主机 5173） |
+| 后端 API | <http://localhost:8000> | FastAPI；Swagger 文档 <http://localhost:8000/docs> |
+| 后端健康检查 | <http://localhost:8000/health> | 探活端点 |
+| MySQL | `127.0.0.1:3306` | 账号 `root` / 密码 `123456`，库名 `ai_chat`（数据持久化在卷 `mysql_data`） |
+| Redis | `127.0.0.1:6379` | 问答缓存（无密码） |
 
-单独构建某个镜像：
+> 桌面端（Electron）在 Docker 部署场景下同样可用：把「设置 → 后端服务 → API 地址」填为 `http://<宿主机IP>:8000` 即可（例如同一台机器填 `http://localhost:8000`）。
+
+### 5.3 关键说明
+
+- **`.env` 必填**：`docker-compose.yml` 的 `backend` 服务使用 `env_file: ./ai-chat-py/.env` 注入密钥；未创建该文件时 `docker compose up` 会直接失败。API Key 等敏感信息只通过 `.env` 注入，不会进入镜像。
+- **容器网络互通**：`docker-compose.yml` 已把后端 `DB_HOST=db`、`REDIS_HOST=redis`，分别指向 MySQL / Redis 服务名（容器网络内解析），无需手动改 IP。
+- **前端反向代理**：前端镜像用 nginx 托管构建产物，并把 `/api` 代理到后端（服务名 `backend:8000`，去掉 `/api` 前缀）；WebSocket 路径 `/ws` 也做了 `Upgrade` 代理；**SSE 流式已关闭 nginx 缓冲与缓存**（`proxy_buffering off`），保证「打字机」逐 token 实时推送。
+- **优雅降级**：MySQL / Redis 不可用时核心聊天能力不受影响——MySQL 不可用则会话持久化降级（仅告警），Redis 不可用则问答缓存降级为「不缓存」，每次仍正常调用大模型。
+- **手动初始化数据库（可选）**：启动时 `main.py` 的 `lifespan` 已自动 `CREATE DATABASE / TABLE IF NOT EXISTS`，无需手动建表；如需手动执行可 `source ai-chat-py/init.sql`。
+
+### 5.4 单独构建镜像
 
 ```bash
-docker build -t ai-chat-backend ./ai-chat-py
+docker build -t ai-chat-backend  ./ai-chat-py
 docker build -t ai-chat-frontend ./ai-chat-react
 ```
+
+### 5.5 生产部署注意
+
+- **多实例限制**：后端「运行时短期记忆」是**单进程内存单例**，多 worker（`uvicorn --workers N`）或多副本会各自持有独立内存，导致会话状态不一致。单实例部署足够演示与中小流量；如需横向扩展，需把 `core/memory` 换成 Redis / 共享存储（接口已隔离，便于替换）。
+- **CORS 收紧**：演示环境 `cors_origins=["*"]` 全放行；生产请在 `core/config.py` 改为具体前端域名。
+- **密钥与暴露面**：示例 MySQL / Redis 无强密码、且把 3306 / 6379 映射到了宿主机。生产建议不为数据库端口做宿主机映射（仅在 compose 网络内互通），或使用强密码 /  secrets 管理。
 
 ---
 

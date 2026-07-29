@@ -100,3 +100,18 @@ app.include_router(items.router)   # /items (GET/POST)
 app.include_router(tasks.router)   # /tasks, /tasks/{task_id}
 app.include_router(ws.router)      # /ws/chat（WebSocket）
 app.include_router(chat.router)    # /chat/ask, /chat/ask/stream（DeepSeek 在线问答 SSE）
+
+
+# ---- 本地开发启动入口 ----
+# 直接 `python main.py` 即可启动服务（等价于 `uvicorn main:app --reload`）。
+# 注意：运行目录必须是项目根目录（main.py 及其依赖包在此可导入）。
+# 生产环境请用 gunicorn/uvicorn 多进程方式启动，而非此入口。
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(
+        "main:app",
+        host="0.0.0.0",   # 监听所有网卡；纯本机可用 "127.0.0.1"
+        port=8000,
+        reload=True,      # 开发热重载
+    )

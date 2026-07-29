@@ -151,7 +151,7 @@ class Settings(BaseModel):
         "若用户指出错误或你发现前述内容有误，及时、坦率地更正，不强行辩解。"
     )
     temperature: float = 0.7     # 采样温度：越高越发散/有创意，越低越确定/保守（0~2）
-    max_tokens: int = 2048       # 单次回答最多生成的 token 数（控制长度与成本）
+    max_tokens: int = 8192       # 单次回答最多生成的 token 数（控制长度与成本）；默认提高以避免长回答被截断
     top_p: float = 1.0           # 核采样：只考虑累计概率前 top_p 的 token（0~1）
     presence_penalty: float = 0.0   # 重复性惩罚（正向越大越不重复用词）
     frequency_penalty: float = 0.0  # 频率惩罚（正向越大越降低高频词出现）
